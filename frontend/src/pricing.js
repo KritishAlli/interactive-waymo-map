@@ -9,8 +9,8 @@
 //
 // There is no base fare: a trip is (distance + time) x the time-of-day multiplier + the
 // booking fee, at least the minimum fare. Rates are fitted to that exact model, with each
-// ride's multiplier applied. Night rides (16) are left out of the fit, since night pricing
-// is a product choice rather than fitted (see getTimeMultiplier).
+// ride's multiplier applied. Night rides (16) were left out of the fit back when night was
+// priced at half; night now uses the standard rate (see getTimeMultiplier).
 //
 // Prices differ a lot by city: Phoenix rides average ~$17 against ~$25 in SF and LA, so
 // one formula for all cities was off by several dollars. Phoenix fares barely grow with
@@ -19,7 +19,7 @@
 // are reported.
 //
 // Los Angeles is fitted to this site's own fare reports instead (6 reports, Nov 2026,
-// night ones included at multiplier 1.0 since they cost the same as daytime). They paid
+// night ones included at the standard rate). They paid
 // ~$15-21 for 4-14.5 mile trips, less than half what 2024-25 tracker riders paid for
 // similar distances ($2.17/mi, $0.28/min on 23 rides), so LA prices appear to have
 // dropped. LA fares were nearly flat with distance, which this model can't capture
@@ -55,8 +55,8 @@ export function ratesForCity(city) {
 // has only 8 rides in the 4-6 pm window, too few to overrule Obi's reports on the evening
 // peak.)
 //
-// Night (10 pm-5 am, every day) is priced at half: a deliberate product choice, not fitted
-// to data. The tracker's rides in those hours cost about as much as daytime ones.
+// Night (10 pm-5 am) uses the standard rate: tracker rides and this site's fare reports in
+// those hours cost about as much as daytime ones.
 export function getTimeMultiplier(departAt) {
   const match = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/.exec(departAt || "");
   if (!match) return { multiplier: 1.0, label: "Standard" };
@@ -71,9 +71,6 @@ export function getTimeMultiplier(departAt) {
   }
   if (isWeekday && hour >= 7 && hour < 9) {
     return { multiplier: 1.1, label: "Morning commute" };
-  }
-  if (hour >= 22 || hour < 5) {
-    return { multiplier: 0.5, label: "Night" };
   }
   if (hour >= 5 && hour < 7) {
     return { multiplier: 0.9, label: "Early morning" };
