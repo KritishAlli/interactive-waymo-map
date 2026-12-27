@@ -24,7 +24,7 @@ const FAQ = [
   },
   {
     q: "Is Waymo more expensive at certain times?",
-    a: "Yes. Reported fares are highest in the late afternoon, around 4 to 6 pm, and lowest early in the morning.",
+    a: "Yes. Reported fares are highest on weekday afternoons from 3 to 6 pm (about 30% more, about 90% in Los Angeles) and lowest at night, from 10 pm to 5 am.",
   },
   {
     q: "What if my address is outside the service area?",

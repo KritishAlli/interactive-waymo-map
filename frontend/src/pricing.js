@@ -9,8 +9,8 @@
 //
 // There is no base fare: a trip is (distance + time) x the time-of-day multiplier + the
 // booking fee, at least the minimum fare. Rates are fitted to that exact model, with each
-// ride's multiplier applied. Night rides (16) were left out of the fit back when night was
-// priced at half; night now uses the standard rate (see getTimeMultiplier).
+// ride's multiplier from getTimeMultiplier applied, night rides included. Re-fit whenever
+// the multipliers change.
 //
 // Prices differ a lot by city: Phoenix rides average ~$17 against ~$25 in SF and LA, so
 // one formula for all cities was off by several dollars. Phoenix fares barely grow with
@@ -18,22 +18,33 @@
 // Phoenix trips to be underestimated and long ones overestimated. Re-fit when more rides
 // are reported.
 //
-// Los Angeles is fitted to this site's own fare reports instead (6 reports, Nov 2026,
-// night ones included at the standard rate). They paid
-// ~$15-21 for 4-14.5 mile trips, less than half what 2024-25 tracker riders paid for
-// similar distances ($2.17/mi, $0.28/min on 23 rides), so LA prices appear to have
-// dropped. LA fares were nearly flat with distance, which this model can't capture
-// (R² < 0): short LA trips are underestimated. Re-fit as more LA reports come in.
+// Los Angeles is fitted to the tracker's 24 LA rides plus this site's 12 fare reports
+// (Nov 2026, all from pickups near UCLA). The site reports looked like a price drop until
+// afternoon ones came in: the same trips cost ~$20 at night or in the morning and $38-44
+// on a weekday afternoon, in line with tracker rides. LA fares follow trip time more than
+// distance, hence the low per-mile rate. Off-peak LA reports were ~$20 regardless of
+// distance, which this model can't capture: short off-peak trips are underestimated and
+// long ones overestimated.
+//
+// LA off-peak: with one 1.3x peak for every city, the fit above (0.32/mi, 0.65/min)
+// overestimated off-peak site reports by $8 on average ($34 for 13-14 mile trips that cost
+// ~$20.50). The site reports are current pricing and the tracker's are 2024-25, so LA's
+// standard rates are those fitted rates x 0.68 (the factor that best fits the 6 off-peak
+// reports: average error $4.51 instead of $7.96) and its afternoon peak is 1.3 / 0.68 = 1.9x,
+// which leaves afternoon estimates unchanged. That fits the ~2x afternoon swing in the site
+// reports. Older off-peak tracker rides in LA are now underestimated.
 export const CITY_RATES = {
-  //                    $/mile  $/minute        fit: n, R²
-  "San Francisco Bay": { perMile: 1.52, perMinute: 0.56 }, // n=40, R² 0.50
-  "Los Angeles":       { perMile: 0.73, perMinute: 0.24 }, // n=6 site reports, MAE $3.69
-  "Phoenix":           { perMile: 1.28, perMinute: 0.30 }, // n=34, R² -0.02
+  //                    $/mile  $/minute  weekday 3-6 pm     fit: n, R², mean abs error
+  "San Francisco Bay": { perMile: 1.52, perMinute: 0.57 },                    // n=51, R² 0.47, MAE $5.53
+  "Los Angeles":       { perMile: 0.22, perMinute: 0.44, afternoonPeak: 1.9 }, // see above
+  "Phoenix":           { perMile: 1.03, perMinute: 0.33 },                    // n=38, R² -0.11, MAE $4.05
 };
+
+const AFTERNOON_PEAK = 1.3; // unless a city sets its own afternoonPeak
 
 // Cities with no ride data yet (Dallas, San Diego, new areas): the average of the three
 // fitted cities. A guess until rides from those cities are reported.
-export const DEFAULT_RATES = { perMile: 1.18, perMinute: 0.37 };
+export const DEFAULT_RATES = { perMile: 0.96, perMinute: 0.52 };
 
 export const FEES = {
   bookingFee: 2.50,    // flat fee added after the time-of-day multiplier ($)
@@ -46,18 +57,24 @@ export function ratesForCity(city) {
   return CITY_RATES[city] || DEFAULT_RATES;
 }
 
-// departAt is a wall-clock "YYYY-MM-DDTHH:mm" string in the trip's local time.
-// Returns { multiplier, label } for that day/hour.
+// departAt is a wall-clock "YYYY-MM-DDTHH:mm" string in the trip's local time; city picks
+// that city's afternoon peak, if it has its own. Returns { multiplier, label } for that
+// day/hour.
 //
-// Windows follow Obi's rideshare pricing reports (SF, Mar-Apr 2025 and Jan 2026):
-// Waymo prices peak 4-6 pm (highest 5-6 pm) and bottom out around 5-6 am. Those reports
-// show no clear morning peak, so the morning commute gets only a small bump. (The tracker
-// has only 8 rides in the 4-6 pm window, too few to overrule Obi's reports on the evening
-// peak.)
+// Time of day is the main adjustment. Against each city's distance + duration fit, tracker
+// rides cost ~0.90x at midday, ~1.11x from 3-7 pm and ~0.85x from 10 pm-5 am. This site's
+// LA reports show a much bigger swing: the same trips cost ~$20 on a weekday night or
+// morning and $38-44 on a Monday/Tuesday afternoon (Nov 2026), but that is 6 afternoon
+// reports from one neighborhood.
 //
-// Night (10 pm-5 am) uses the standard rate: tracker rides and this site's fare reports in
-// those hours cost about as much as daytime ones.
-export function getTimeMultiplier(departAt) {
+// The multipliers were chosen by re-fitting the city rates under each candidate and
+// keeping what fit best across all three cities: the afternoon peak starts at 3 pm (the
+// expensive LA reports were at 3:25-4:25 pm), is weekday-only (applying it on weekends or
+// raising it to 1.4x made SF fit worse) and is 1.3x; the 0.85x night rate improved every
+// city's fit. Overall weekend rides cost the same as weekday ones. Obi's rideshare
+// reports (SF, 2025-26) also put the low point around 5-6 am and show only a small
+// morning bump.
+export function getTimeMultiplier(departAt, city) {
   const match = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/.exec(departAt || "");
   if (!match) return { multiplier: 1.0, label: "Standard" };
 
@@ -66,14 +83,17 @@ export function getTimeMultiplier(departAt) {
   const hour = h;
   const isWeekday = day >= 1 && day <= 5;
 
-  if (isWeekday && hour >= 16 && hour < 18) {
-    return { multiplier: 1.3, label: "Evening peak" };
+  if (isWeekday && hour >= 15 && hour < 18) {
+    return { multiplier: ratesForCity(city).afternoonPeak || AFTERNOON_PEAK, label: "Afternoon peak" };
   }
   if (isWeekday && hour >= 7 && hour < 9) {
     return { multiplier: 1.1, label: "Morning commute" };
   }
   if (hour >= 5 && hour < 7) {
     return { multiplier: 0.9, label: "Early morning" };
+  }
+  if (hour >= 22 || hour < 5) {
+    return { multiplier: 0.85, label: "Night" };
   }
   return { multiplier: 1.0, label: "Standard" };
 }
@@ -84,7 +104,7 @@ const round2 = (n) => Math.round(n * 100) / 100;
 // missing cities use DEFAULT_RATES.
 export function estimateFare(distanceMiles, durationMinutes, departAt, city) {
   const rates = ratesForCity(city);
-  const { multiplier, label } = getTimeMultiplier(departAt);
+  const { multiplier, label } = getTimeMultiplier(departAt, city);
 
   // The time-of-day multiplier scales distance and time; the booking fee is flat. The
   // breakdown shows the scaled amounts, plus a minimum-fare top-up when one applies, so

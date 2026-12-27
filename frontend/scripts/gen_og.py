@@ -25,7 +25,7 @@ CHROME = os.environ.get("CHROME", "/Applications/Google Chrome.app/Contents/MacO
 TRIP_FROM = (-122.401, 37.788)  # downtown SF
 TRIP_TO = (-122.325, 37.563)    # San Mateo
 TRIP_LABEL = "Downtown SF → San Mateo"
-TRIP_FARE = "$48.94"
+TRIP_FARE = "$49.24"
 
 # Colors match the light theme in src/index.css.
 ACCENT, ACCENT_TEXT, ACCENT_SOFT = "#007d6e", "#006e62", "#e0f4f0"
