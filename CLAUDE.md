@@ -26,7 +26,9 @@ reports, and the page pings `/health` on load to start waking it.
 
 ### Frontend (`cd frontend`)
 - `npm run dev` — Vite dev server (default http://localhost:5173)
-- `npm run build` — production build to `dist/`
+- `npm run build` — production build to `dist/`, then `scripts/prerender.mjs` writes static
+  SEO HTML: the home page, one page per city (`dist/<slug>.html`, served at `/<slug>` via
+  `cleanUrls` in `vercel.json`) and `sitemap.xml`. Content comes from `src/fareGuide.js`.
 - `npm run preview` — serve the built `dist/`
 - `npm run lint` — ESLint (flat config in `eslint.config.js`)
 - `python3 scripts/gen_og.py` — regenerate `public/og-image.png` (link-preview image) with
@@ -64,7 +66,8 @@ There is no test suite anywhere in the repo.
   `[longitude, latitude]` order throughout the stack. `backend/services/logic.cjs` (turf)
   only tags fare reports with their pickup city.
 - **Pricing** lives only in `frontend/src/pricing.js` (rates + time-of-day multipliers).
-  Tune rates there. Fare reports send the estimate the browser computed; the backend stores it
+  Tune rates there, then bump `RATES_UPDATED` in `src/fareGuide.js` (the SEO rate tables,
+  example fares and FAQ are generated from `pricing.js`). Fare reports send the estimate the browser computed; the backend stores it
   as-is and has no pricing logic.
 - **Data model:** `backend/models/ServiceArea.cjs` — `{ city, state, coordinates, last_update,
   is_active }`. `coordinates` is a single flat ring `[[lng, lat], ...]` (one polygon, no

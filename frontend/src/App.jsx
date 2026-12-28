@@ -18,6 +18,7 @@ import { tween, tweenPaint, drawLine, startRouteCar, pulseMarker, dropIn, pointA
 import AnimatedNumber from './AnimatedNumber.jsx'
 import FareReport from './FareReport.jsx'
 import About from './About.jsx'
+import { cityPageFromPath } from './fareGuide.js'
 import { XMarkIcon } from '@heroicons/react/20/solid'
 import { MapPinIcon } from '@heroicons/react/24/outline'
 
@@ -28,10 +29,20 @@ const CITIES = [
   { name: 'Phoenix',           short: 'Phoenix',   state: 'AZ', center: [-112.074, 33.4484], zoom: 10 },
   { name: 'San Diego',         short: 'San Diego', state: 'CA', center: [-117.19, 32.79],   zoom: 10.5 },
   { name: 'Dallas',            short: 'Dallas',    state: 'TX', center: [-96.80, 32.81],    zoom: 10.5 },
+  { name: 'Miami',             short: 'Miami',     state: 'FL', center: [-80.245, 25.835],   zoom: 10 },
+  { name: 'Orlando',           short: 'Orlando',   state: 'FL', center: [-81.419, 28.465],   zoom: 10.5 },
+  { name: 'Tampa',             short: 'Tampa',     state: 'FL', center: [-82.471, 27.968],   zoom: 10.5 },
+  { name: 'Nashville',         short: 'Nashville', state: 'TN', center: [-86.763, 36.159],   zoom: 10.5 },
+  { name: 'Houston',           short: 'Houston',   state: 'TX', center: [-95.355, 29.743],   zoom: 10.5 },
+  { name: 'San Antonio',       short: 'San Antonio', state: 'TX', center: [-98.475, 29.478],   zoom: 10.5 },
+  { name: 'Denver',            short: 'Denver',    state: 'CO', center: [-104.972, 39.757],  zoom: 10.5 },
+  { name: 'Las Vegas',         short: 'Las Vegas', state: 'NV', center: [-115.171, 36.134],  zoom: 11 },
 ];
 
 // Waymo-app style: dim everything outside the service areas, white outline around them
-const STATE_NAMES = { AZ: 'Arizona', CA: 'California', TX: 'Texas' };
+const STATE_NAMES = {
+  AZ: 'Arizona', CA: 'California', CO: 'Colorado', FL: 'Florida', NV: 'Nevada', TN: 'Tennessee', TX: 'Texas',
+};
 
 const AREA_STYLE = {
   maskColor: '#0e1621', maskOpacity: 0.16,
@@ -100,6 +111,10 @@ const API_KEY = import.meta.env.VITE_APP_MAPBOX_API_KEY;
 const SERVICE_AREAS = serviceAreasData.serviceAreas;
 const AREAS = prepareAreas(SERVICE_AREAS); // prepared for client-side geometry (geo.js)
 const AREA_SIZES = Object.fromEntries(SERVICE_AREAS.map((a) => [a.city, areaSqMiles(a.coordinates)])); // sq mi
+
+// city pages (/los-angeles etc., prerendered by scripts/prerender.mjs) open on that city
+const CITY_PAGE = cityPageFromPath(window.location.pathname);
+const START_CITY = CITY_PAGE && CITIES.find((c) => c.name === CITY_PAGE.name);
 
 // format a Date as the "YYYY-MM-DDTHH:mm" value a datetime-local input expects
 function toLocalInputValue(date) {
@@ -665,8 +680,8 @@ function App() {
 
      mapRef.current = new mapboxgl.Map({
       container: mapContainerRef.current,
-      center:  [-118.439789907, 34.06999972],
-      zoom: 13,
+      center: START_CITY ? START_CITY.center : [-118.439789907, 34.06999972],
+      zoom: START_CITY ? START_CITY.zoom : 13,
       style: "mapbox://styles/krialli/cmjuygaby006001s76rracetd",
       config: { basemap: { lightPreset: lightPreset() } },
     });
@@ -931,7 +946,9 @@ function App() {
         onTouchCancel={onSheetTouchEnd}
       >
         <header className="panel-header">
-          <h1 className="brand-title">Waymo Fare Calculator</h1>
+          <h1 className="brand-title">
+            {CITY_PAGE ? `${CITY_PAGE.label} Waymo Fare Calculator` : "Waymo Fare Calculator"}
+          </h1>
           {/* keyed on mode so the new line fades in when the tab changes */}
           <p className="brand-tagline" key={mode}>
             {mode === "route"
@@ -1091,7 +1108,7 @@ function App() {
           </ul>
         </section>
 
-        <About />
+        <About city={CITY_PAGE} />
 
         <footer className="panel-footer">
           Unofficial project. Not affiliated with Waymo.

@@ -42,7 +42,7 @@ export const CITY_RATES = {
 
 const AFTERNOON_PEAK = 1.3; // unless a city sets its own afternoonPeak
 
-// Cities with no ride data yet (Dallas, San Diego, new areas): the average of the three
+// Cities with no ride data yet (every city not listed above): the average of the three
 // fitted cities. A guess until rides from those cities are reported.
 export const DEFAULT_RATES = { perMile: 0.96, perMinute: 0.52 };
 
